@@ -14,3 +14,4 @@ pydantic
 markdown2
 python-dotenv
 requests
+compel==2.6.0

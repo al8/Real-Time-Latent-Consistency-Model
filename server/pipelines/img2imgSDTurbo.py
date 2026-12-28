@@ -139,6 +139,9 @@ class Pipeline:
 
     @torch.no_grad()
     def _encode_prompt(self, prompt: str, negative_prompt: str | None):
+        if hasattr(self.pipe, "compel_proc"):
+            embeds = self.pipe.compel_proc([prompt, negative_prompt or ""])
+            return embeds[:1], None if negative_prompt is None else embeds[1:]
         return self.pipe.encode_prompt(
             prompt,
             self.pipe.device,
@@ -154,27 +157,14 @@ class Pipeline:
         start = params.strength * 999
         timesteps = [round(start * (1 - i / params.steps)) for i in range(params.steps)]
 
-        prompt = params.prompt
-        negative_prompt = params.negative_prompt
-        prompt_embeds = None
-        negative_prompt_embeds = None
-        if hasattr(self.pipe, "compel_proc"):
-            prompt_embeds = self.pipe.compel_proc(
-                [params.prompt, params.negative_prompt]
-            )
-            prompt = None
-        else:
-            prompt_embeds, negative_prompt_embeds = self.encode_prompt(
-                prompt, negative_prompt if params.guidance_scale > 1 else None
-            )
-            prompt = None
-            negative_prompt = None
+        prompt_embeds, negative_prompt_embeds = self.encode_prompt(
+            params.prompt,
+            params.negative_prompt if params.guidance_scale > 1 else None,
+        )
 
         results = self.pipe(
             image=params.image,
             prompt_embeds=prompt_embeds,
-            prompt=prompt,
-            negative_prompt=negative_prompt,
             negative_prompt_embeds=negative_prompt_embeds,
             generator=generator,
             strength=1.0,  # start at timesteps[0]
