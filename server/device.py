@@ -9,4 +9,3 @@ device = torch.device(
 torch_dtype = torch.float16
 if mps_available:
     device = torch.device("mps")
-    torch_dtype = torch.float32

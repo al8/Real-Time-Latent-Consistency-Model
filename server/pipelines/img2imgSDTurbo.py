@@ -11,8 +11,6 @@ from PIL import Image
 from util import ParamsModel
 import math
 
-from pruna import smash, SmashConfig
-
 base_model = "stabilityai/sd-turbo"
 taesd_model = "madebyollin/taesd"
 
@@ -156,7 +154,7 @@ class Pipeline:
             generator=generator,
             strength=strength,
             num_inference_steps=steps,
-            guidance_scale=1.1,
+            guidance_scale=1.0,  # above 1.0 runs the UNet twice per frame; at 1.0 negative_prompt is ignored
             width=params.width,
             height=params.height,
             output_type="pil",

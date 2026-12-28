@@ -357,7 +357,8 @@ if __name__ == "__main__":
     # app = create_app(config)  # Create the app once
 
     uvicorn.run(
-        "main:app",
+        # The import string loads the model a second time; only --reload needs it.
+        "main:app" if config.reload else app,
         host=config.host,
         port=config.port,
         reload=config.reload,
