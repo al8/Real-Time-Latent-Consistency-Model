@@ -69,8 +69,9 @@ Open http://localhost:7860. Run the server from the repo root, because it serves
 - **Keep `predict()` in the single worker thread.** On the event loop it blocks every
   other request. More than one worker would run the pipeline concurrently.
 - **`compel` returns the prompt and negative prompt as a batch of two.** Split them,
-  or the pipeline makes two images per frame. Pipelines other than img2imgSDTurbo
-  have not been checked for this with `--compel`.
+  or the pipeline makes two images per frame. img2imgSDTurbo and
+  controlnetDepthHyperSD do this. Other pipelines have not been checked with
+  `--compel`.
 - **Stop every track of the old camera stream when replacing it**
   (`replaceStream` in `mediaStream.ts`), or the camera stays on.
 - **Hide form fields with CSS, not `{#if}`.** Fields reset to their default on mount.
@@ -88,7 +89,7 @@ Measured on a MacBook Air (M5, 24 GB) at 512x512, 1 step, float16, `--taesd`.
 | img2imgSDTurbo, guidance above 1.0 | 2.8-3.2 | not measured | |
 | controlnetSDTurbo, guidance 1.0 | 3.7 | 390 ms | about 5 GB |
 | img2imgSDXS512 | 6.5-7.5 | 170-280 ms | about 3 GB |
-| controlnetDepthHyperSD | 2.9 cool, 1.9-2.6 after sustained use | not measured | about 4.5 GB |
+| controlnetDepthHyperSD | 3.2 cool | not measured | about 4.5 GB |
 
 In three alternating runs, img2imgSDXS512 averaged 7.2 FPS and img2imgSDTurbo 4.7.
 SDXS does not cache its prompt yet. With cached prompts the model alone ran at 9.1
@@ -96,6 +97,11 @@ FPS against 5.3.
 
 - The GPU is the limit, at about 98% busy. The UNet took 172 of 244 ms per frame,
   the tiny decoder 23, the tiny encoder 21, and the text encoder 18 (now cached).
+- controlnetDepthHyperSD went from 2.8 to 3.2 FPS (three alternating cool runs) by
+  running the depth model in float16 at 392x392 instead of float32 at 518x518, and by
+  caching the prompt. The depth step fell from 54 to 16 ms. Sizes below 392 were no
+  faster and lost detail. What is left per frame: UNet 165 ms, ControlNet 63, tiny
+  decoder 18, tiny encoder 16. Unloading the fused LoRA did not help.
 - JPEG work is about 3 ms per frame. A different web framework would not help.
 - **The fanless Air throttles under sustained load.** Check it with
   `notifyutil -g com.apple.system.thermalpressurelevel` (0 is normal, higher is
@@ -141,18 +147,16 @@ optimum-quanto and a gated model. `controlnetMistoLineHyperSDXL` needs controlne
 
 | Pipeline | Run on this Mac |
 |---|---|
-| img2imgSDTurbo | Yes, the main one |
+| img2imgSDTurbo | Yes, the fastest that looks good |
 | controlnetSDTurbo | Yes |
 | img2imgSDXS512 | Yes, faster but softer |
-| controlnetDepthHyperSD | Yes, slower but keeps 3D shape |
+| controlnetDepthHyperSD | Yes, keeps 3D shape; the current favourite for the exhibit |
 | All others | No, they only import |
 
 From reading the code, not from running it:
 
 - `pix2pixTurbo` imports but cannot run on a Mac. Its model code calls `.cuda()`
   throughout and needs porting.
-- `controlnetDepthHyperSD` must run without `--compel`. That branch uses a second
-  tokenizer that SD 1.5 does not have.
 - `img2imgSDXLTurbo` downloads about 14 GB unless it is changed to load the fp16 files.
 
 ## Frontend packages

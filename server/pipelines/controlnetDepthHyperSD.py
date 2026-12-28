@@ -4,8 +4,9 @@ from diffusers import (
     AutoencoderTiny,
     TCDScheduler,
 )
-from compel import Compel, ReturnedEmbeddingsType
+from compel import Compel
 import torch
+from functools import lru_cache
 from huggingface_hub import hf_hub_download
 
 from transformers import pipeline
@@ -146,7 +147,10 @@ class Pipeline:
             # model="Intel/dpt-swinv2-base-384",
             model="LiheYoung/depth-anything-small-hf",
             device=device,
+            dtype=torch_dtype,
         )
+        # Down from 518. Smaller than this is no faster and loses detail.
+        self.depth_estimator.image_processor.size = {"height": 392, "width": 392}
 
         self.pipe = StableDiffusionControlNetImg2ImgPipeline.from_pretrained(
             model_id,
@@ -175,10 +179,9 @@ class Pipeline:
 
         if args.compel:
             self.pipe.compel_proc = Compel(
-                tokenizer=[self.pipe.tokenizer, self.pipe.tokenizer_2],
-                text_encoder=[self.pipe.text_encoder, self.pipe.text_encoder_2],
-                returned_embeddings_type=ReturnedEmbeddingsType.PENULTIMATE_HIDDEN_STATES_NON_NORMALIZED,
-                requires_pooled=[False, True],
+                tokenizer=self.pipe.tokenizer,
+                text_encoder=self.pipe.text_encoder,
+                truncate_long_prompts=True,
             )
 
         if args.torch_compile:
@@ -194,25 +197,28 @@ class Pipeline:
                 control_image=[Image.new("RGB", (768, 768))],
             )
 
+        self.encode_prompt = lru_cache(maxsize=32)(self._encode_prompt)
+
+    @torch.no_grad()
+    def _encode_prompt(self, prompt: str, negative_prompt: str | None):
+        if hasattr(self.pipe, "compel_proc"):
+            embeds = self.pipe.compel_proc([prompt, negative_prompt or ""])
+            return embeds[:1], None if negative_prompt is None else embeds[1:]
+        return self.pipe.encode_prompt(
+            prompt,
+            self.pipe.device,
+            num_images_per_prompt=1,
+            do_classifier_free_guidance=negative_prompt is not None,
+            negative_prompt=negative_prompt,
+        )
+
     def predict(self, params: "Pipeline.InputParams") -> Image.Image:
         generator = torch.manual_seed(params.seed)
 
-        prompt = params.prompt
-        negative_prompt = params.negative_prompt
-        prompt_embeds = None
-        pooled_prompt_embeds = None
-        negative_prompt_embeds = None
-        negative_pooled_prompt_embeds = None
-        if hasattr(self.pipe, "compel_proc"):
-            _prompt_embeds, pooled_prompt_embeds = self.pipe.compel_proc(
-                [params.prompt, params.negative_prompt]
-            )
-            prompt = None
-            negative_prompt = None
-            prompt_embeds = _prompt_embeds[0:1]
-            pooled_prompt_embeds = pooled_prompt_embeds[0:1]
-            negative_prompt_embeds = _prompt_embeds[1:2]
-            negative_pooled_prompt_embeds = pooled_prompt_embeds[1:2]
+        prompt_embeds, negative_prompt_embeds = self.encode_prompt(
+            params.prompt,
+            params.negative_prompt if params.guidance_scale > 1 else None,
+        )
 
         control_image = self.depth_estimator(params.image)["depth"]
         # Set the noise levels directly, as in img2imgSDTurbo: diffusers' strength option
@@ -228,12 +234,8 @@ class Pipeline:
         results = self.pipe(
             image=params.image,
             control_image=control_image,
-            prompt=prompt,
-            negative_prompt=negative_prompt,
             prompt_embeds=prompt_embeds,
-            pooled_prompt_embeds=pooled_prompt_embeds,
             negative_prompt_embeds=negative_prompt_embeds,
-            negative_pooled_prompt_embeds=negative_pooled_prompt_embeds,
             generator=generator,
             strength=1.0,  # start at timesteps[0]
             eta=params.eta,
