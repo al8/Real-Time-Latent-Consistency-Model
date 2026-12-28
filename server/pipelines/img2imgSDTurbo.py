@@ -10,7 +10,6 @@ from config import Args
 from pydantic import BaseModel, Field
 from PIL import Image
 from util import ParamsModel
-import math
 
 base_model = "stabilityai/sd-turbo"
 taesd_model = "madebyollin/taesd"
@@ -150,10 +149,10 @@ class Pipeline:
 
     def predict(self, params: "Pipeline.InputParams") -> Image.Image:
         generator = torch.manual_seed(params.seed)
-        steps = params.steps
-        strength = params.strength
-        if int(steps * strength) < 1:
-            steps = math.ceil(1 / max(0.10, strength))
+        # Set the noise levels directly. diffusers' own strength option rounds to whole
+        # steps, so at 1 step every strength from 0.5 to 0.99 gave the same image.
+        start = params.strength * 999
+        timesteps = [round(start * (1 - i / params.steps)) for i in range(params.steps)]
 
         prompt = params.prompt
         negative_prompt = params.negative_prompt
@@ -178,8 +177,8 @@ class Pipeline:
             negative_prompt=negative_prompt,
             negative_prompt_embeds=negative_prompt_embeds,
             generator=generator,
-            strength=strength,
-            num_inference_steps=steps,
+            strength=1.0,  # start at timesteps[0]
+            timesteps=timesteps,
             guidance_scale=params.guidance_scale,
             width=params.width,
             height=params.height,
