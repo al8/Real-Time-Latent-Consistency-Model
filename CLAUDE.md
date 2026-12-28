@@ -31,7 +31,7 @@ Open http://localhost:7860. Run the server from the repo root, because it serves
 - To compare two pipelines, run the second with `--port 7861`. They share the GPU,
   so start only one at a time.
 - Models download to `~/.cache/huggingface/hub`: sd-turbo 4.8 GB, the ControlNet
-  for controlnetSDTurbo 695 MB, taesd 9 MB.
+  for controlnetSDTurbo 695 MB, SDXS 2.8 GB, taesd 9 MB.
 
 ## How it works
 
@@ -52,9 +52,12 @@ Open http://localhost:7860. Run the server from the repo root, because it serves
 ## Gotchas
 
 - **Strength rounds to whole steps in diffusers.** At 1 step, every strength from
-  0.5 to 0.99 gives the same image. img2imgSDTurbo avoids this by passing
-  `timesteps`. controlnetSDTurbo still rounds, so keep its strength at 1.0. Expect
-  the same problem in other img2img pipelines.
+  0.5 to 0.99 gives the same image, or zero steps and a crash
+  (`stack expects a non-empty TensorList`). img2imgSDTurbo and img2imgSDXS512 avoid
+  this by passing `timesteps`. controlnetSDTurbo still rounds, so keep its strength
+  at 1.0. Expect the same problem in other img2img pipelines.
+- **Not every scheduler accepts `timesteps`.** PNDM does not. Switch to
+  `EulerDiscreteScheduler`, as img2imgSDXS512 does.
 - **Guidance above 1.0 runs the UNet twice per frame.** At 1.0 the negative prompt
   does nothing, so the page hides it.
 - **Give uvicorn the app object, not `"main:app"`.** The string imports the module
@@ -82,6 +85,11 @@ Measured on a MacBook Air (M5, 24 GB) at 512x512, 1 step, float16, `--taesd`.
 | img2imgSDTurbo now | 4.6-5.1 | 310-340 ms | about 4 GB |
 | img2imgSDTurbo, guidance above 1.0 | 2.8-3.2 | not measured | |
 | controlnetSDTurbo, guidance 1.0 | 3.7 | 390 ms | about 5 GB |
+| img2imgSDXS512 | 6.5-7.5 | 170-280 ms | about 3 GB |
+
+In three alternating runs, img2imgSDXS512 averaged 7.2 FPS and img2imgSDTurbo 4.7.
+SDXS does not cache its prompt yet. With cached prompts the model alone ran at 9.1
+FPS against 5.3.
 
 - The GPU is the limit, at about 98% busy. The UNet took 172 of 244 ms per frame,
   the tiny decoder 23, the tiny encoder 21, and the text encoder 18 (now cached).
@@ -103,6 +111,9 @@ Tested on a drawn picture of coloured blocks, not yet on real objects.
   blocks. At 1.0 the model ignores them.
 - controlnetSDTurbo keeps outlines and changes colours. At strength 1.0 the blocks
   became walled boxes and pools.
+- img2imgSDXS512 changes objects in the same way at 0.75-0.85, but looks soft and hazy
+  below 1.0. At 1.0 it is sharp and ignores the objects. A likely reason is that the
+  model was trained for a single step from full noise.
 - Prompt weights such as `(colourful fish)1.6` work with `--compel`. A range of 0.5 to
   1.6 is a sensible guess.
 - Some images contain bits of fake text. Changing the seed or prompt may help.
@@ -116,6 +127,7 @@ optimum-quanto and a gated model. `controlnetMistoLineHyperSDXL` needs controlne
 |---|---|
 | img2imgSDTurbo | Yes, the main one |
 | controlnetSDTurbo | Yes |
+| img2imgSDXS512 | Yes, faster but softer |
 | All others | No, they only import |
 
 ## Frontend packages

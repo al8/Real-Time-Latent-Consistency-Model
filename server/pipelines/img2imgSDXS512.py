@@ -1,4 +1,8 @@
-from diffusers import AutoPipelineForImage2Image, AutoencoderTiny
+from diffusers import (
+    AutoPipelineForImage2Image,
+    AutoencoderTiny,
+    EulerDiscreteScheduler,
+)
 from compel import Compel
 import torch
 
@@ -12,7 +16,6 @@ from config import Args
 from pydantic import BaseModel, Field
 from PIL import Image
 from util import ParamsModel
-import math
 
 base_model = "IDKiro/sdxs-512-0.9"
 taesd_model = "madebyollin/taesd"
@@ -82,7 +85,7 @@ class Pipeline:
             id="guidance_scale",
         )
         strength: float = Field(
-            0.5,
+            0.8,
             min=0.25,
             max=1.0,
             step=0.001,
@@ -96,6 +99,10 @@ class Pipeline:
         self.pipe = AutoPipelineForImage2Image.from_pretrained(
             base_model,
             safety_checker=None,
+        )
+        # The model's default scheduler does not accept custom timesteps.
+        self.pipe.scheduler = EulerDiscreteScheduler.from_config(
+            self.pipe.scheduler.config
         )
         if args.taesd:
             self.pipe.vae = AutoencoderTiny.from_pretrained(
@@ -130,6 +137,10 @@ class Pipeline:
 
     def predict(self, params: "Pipeline.InputParams") -> Image.Image:
         generator = torch.manual_seed(params.seed)
+        # Set the noise levels directly, as in img2imgSDTurbo: diffusers' strength option
+        # rounds to whole steps, which is zero steps at the defaults.
+        start = params.strength * 999
+        timesteps = [round(start * (1 - i / params.steps)) for i in range(params.steps)]
         prompt_embeds = None
         prompt = params.prompt
         if hasattr(self, "compel_proc"):
@@ -141,8 +152,8 @@ class Pipeline:
             prompt=prompt,
             prompt_embeds=prompt_embeds,
             generator=generator,
-            strength=params.strength,
-            num_inference_steps=params.steps,
+            strength=1.0,  # start at timesteps[0]
+            timesteps=timesteps,
             guidance_scale=params.guidance_scale,
             width=params.width,
             height=params.height,
