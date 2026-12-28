@@ -32,6 +32,5 @@ torch==2.5.1
 torchvision
 torchaudio
 xformers; sys_platform != 'darwin' or platform_machine != 'arm64'
-pruna[stable-fast] ; sys_platform != 'darwin' or platform_machine != 'arm64'
 nvidia-ml-py
 torchao==0.10.0

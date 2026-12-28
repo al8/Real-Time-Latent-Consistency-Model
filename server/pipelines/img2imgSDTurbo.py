@@ -97,13 +97,6 @@ class Pipeline:
                 taesd_model, torch_dtype=torch_dtype, use_safetensors=True
             ).to(device)
 
-        if args.pruna:
-            # Create and smash your model
-            smash_config = SmashConfig()
-            smash_config["cacher"] = "deepcache"
-            smash_config["compiler"] = "stable_fast"
-            self.pipe = smash(model=self.pipe, smash_config=smash_config)
-
         self.pipe.set_progress_bar_config(disable=True)
         self.pipe.to(device=device, dtype=torch_dtype)
         # if device.type != "mps":

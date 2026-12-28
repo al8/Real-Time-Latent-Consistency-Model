@@ -1,19 +1,12 @@
 import torch
 
-from optimum.quanto import freeze, qfloat8, quantize
+from optimum.quanto import freeze, qint4, quantize
 from transformers.modeling_utils import PreTrainedModel
 from diffusers import AutoencoderTiny
 from diffusers.models.transformers.transformer_flux import FluxTransformer2DModel
 from diffusers.pipelines.flux.pipeline_flux_img2img import FluxImg2ImgPipeline
 from transformers import CLIPTextModel, CLIPTokenizer, T5EncoderModel, T5TokenizerFast
 from diffusers import FlowMatchEulerDiscreteScheduler, AutoencoderKL
-
-
-from pruna import smash, SmashConfig
-from pruna.telemetry import set_telemetry_metrics
-
-set_telemetry_metrics(False)  # disable telemetry for current session
-set_telemetry_metrics(False, set_as_default=True)  # disable telemetry globally
 
 
 try:
@@ -154,23 +147,9 @@ class Pipeline:
             "madebyollin/taef1", torch_dtype=torch.bfloat16
         )
 
-        # Initialize the SmashConfig
-        smash_config = SmashConfig()
-        smash_config["quantizer"] = "quanto"
-        smash_config["quanto_calibrate"] = False
-        smash_config["quanto_weight_bits"] = "qint4"
-        # (
-        #     "qint4"  # "qfloat8"  # or "qint2", "qint4", "qint8"
-        # )
-
-        transformer = smash(
-            model=transformer,
-            smash_config=smash_config,
-        )
-        text_encoder_2 = smash(
-            model=text_encoder_2,
-            smash_config=smash_config,
-        )
+        for model in (transformer, text_encoder_2):
+            quantize(model, weights=qint4)
+            freeze(model)
 
         pipe = FluxImg2ImgPipeline(
             scheduler=scheduler,

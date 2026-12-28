@@ -18,7 +18,6 @@ class Args(BaseModel):
     ssl_keyfile: str | None
     compel: bool = False
     debug: bool = False
-    pruna: bool = False
 
     def pretty_print(self) -> None:
         print("\n")
@@ -109,12 +108,6 @@ parser.add_argument(
     action="store_true",
     default=False,
     help="Compel",
-)
-parser.add_argument(
-    "--pruna",
-    action="store_true",
-    default=False,
-    help="Enable Pruna",
 )
 parser.set_defaults(taesd=USE_TAESD)
 
