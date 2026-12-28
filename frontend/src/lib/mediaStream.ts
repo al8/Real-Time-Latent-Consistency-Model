@@ -14,6 +14,14 @@ export const mediaDevices = writable<MediaDeviceInfo[]>([]);
 export const mediaStreamStatus = writable(MediaStreamStatusEnum.INIT);
 export const mediaStream = writable<MediaStream | null>(null);
 
+// Stop the old stream's tracks, or the camera stays on after it is replaced.
+function replaceStream(stream: MediaStream | null) {
+  get(mediaStream)
+    ?.getTracks()
+    .forEach((track) => track.stop());
+  mediaStream.set(stream);
+}
+
 export const mediaStreamActions = {
   async enumerateDevices() {
     // console.log("Enumerating devices");
@@ -47,12 +55,12 @@ export const mediaStreamActions = {
       .getUserMedia(constraints)
       .then((stream) => {
         mediaStreamStatus.set(MediaStreamStatusEnum.CONNECTED);
-        mediaStream.set(stream);
+        replaceStream(stream);
       })
       .catch((err) => {
         console.error(`${err.name}: ${err.message}`);
         mediaStreamStatus.set(MediaStreamStatusEnum.DISCONNECTED);
-        mediaStream.set(null);
+        replaceStream(null);
       });
   },
   async startScreenCapture() {
@@ -76,7 +84,7 @@ export const mediaStreamActions = {
       console.log("Track constraints:");
       console.log(JSON.stringify(videoTrack.getConstraints(), null, 2));
       mediaStreamStatus.set(MediaStreamStatusEnum.CONNECTED);
-      mediaStream.set(captureStream);
+      replaceStream(captureStream);
 
       const capabilities = videoTrack.getCapabilities();
       const aspectRatio = capabilities.aspectRatio;
@@ -107,17 +115,14 @@ export const mediaStreamActions = {
       .getUserMedia(constraints)
       .then((stream) => {
         mediaStreamStatus.set(MediaStreamStatusEnum.CONNECTED);
-        mediaStream.set(stream);
+        replaceStream(stream);
       })
       .catch((err) => {
         console.error(`${err.name}: ${err.message}`);
       });
   },
   async stop() {
-    navigator.mediaDevices.getUserMedia({ video: true }).then((stream) => {
-      stream.getTracks().forEach((track) => track.stop());
-    });
     mediaStreamStatus.set(MediaStreamStatusEnum.DISCONNECTED);
-    mediaStream.set(null);
+    replaceStream(null);
   },
 };
