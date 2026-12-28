@@ -4,7 +4,6 @@ from diffusers import (
     LCMScheduler,
     AutoencoderTiny,
 )
-from compel import Compel
 import torch
 from pipelines.utils.canny_gpu import SobelOperator
 
@@ -79,7 +78,7 @@ class Pipeline:
             512, min=2, max=15, title="Height", disabled=True, hide=True, id="height"
         )
         guidance_scale: float = Field(
-            1.21,
+            1.0,
             min=0,
             max=10,
             step=0.001,
@@ -89,7 +88,7 @@ class Pipeline:
             id="guidance_scale",
         )
         strength: float = Field(
-            0.8,
+            1.0,
             min=0.10,
             max=1.0,
             step=0.001,
@@ -99,7 +98,7 @@ class Pipeline:
             id="strength",
         )
         controlnet_scale: float = Field(
-            0.325,
+            0.7,
             min=0,
             max=1.0,
             step=0.001,
