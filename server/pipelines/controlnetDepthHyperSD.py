@@ -19,7 +19,6 @@ from config import Args
 from pydantic import BaseModel, Field
 from util import ParamsModel
 from PIL import Image
-import math
 
 controlnet_model = "lllyasviel/control_v11f1p_sd15_depth"
 model_id = "runwayml/stable-diffusion-v1-5"
@@ -60,7 +59,7 @@ class Pipeline:
             2159232, min=0, title="Seed", field="seed", hide=True, id="seed"
         )
         steps: int = Field(
-            2, min=1, max=15, title="Steps", field="range", hide=True, id="steps"
+            1, min=1, max=15, title="Steps", field="range", hide=True, id="steps"
         )
         width: int = Field(
             512, min=2, max=15, title="Width", disabled=True, hide=True, id="width"
@@ -79,7 +78,7 @@ class Pipeline:
             id="guidance_scale",
         )
         strength: float = Field(
-            0.5,
+            0.9,
             min=0.25,
             max=1.0,
             step=0.001,
@@ -216,10 +215,15 @@ class Pipeline:
             negative_pooled_prompt_embeds = pooled_prompt_embeds[1:2]
 
         control_image = self.depth_estimator(params.image)["depth"]
-        steps = params.steps
-        strength = params.strength
-        if int(steps * strength) < 1:
-            steps = math.ceil(1 / max(0.10, strength))
+        # Set the noise levels directly, as in img2imgSDTurbo: diffusers' strength option
+        # rounds to whole steps. This pipeline has no `timesteps` argument, so replace
+        # the scheduler's own schedule.
+        start = params.strength * 999
+        timesteps = [round(start * (1 - i / params.steps)) for i in range(params.steps)]
+        scheduler = self.pipe.scheduler
+        scheduler.set_timesteps = lambda _steps, device=None: (
+            TCDScheduler.set_timesteps(scheduler, timesteps=timesteps, device=device)
+        )
 
         results = self.pipe(
             image=params.image,
@@ -231,9 +235,9 @@ class Pipeline:
             negative_prompt_embeds=negative_prompt_embeds,
             negative_pooled_prompt_embeds=negative_pooled_prompt_embeds,
             generator=generator,
-            strength=strength,
+            strength=1.0,  # start at timesteps[0]
             eta=params.eta,
-            num_inference_steps=steps,
+            num_inference_steps=params.steps,
             guidance_scale=params.guidance_scale,
             width=params.width,
             height=params.height,

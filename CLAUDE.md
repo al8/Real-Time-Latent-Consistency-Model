@@ -31,7 +31,8 @@ Open http://localhost:7860. Run the server from the repo root, because it serves
 - To compare two pipelines, run the second with `--port 7861`. They share the GPU,
   so start only one at a time.
 - Models download to `~/.cache/huggingface/hub`: sd-turbo 4.8 GB, the ControlNet
-  for controlnetSDTurbo 695 MB, SDXS 2.8 GB, taesd 9 MB.
+  for controlnetSDTurbo 695 MB, SDXS 2.8 GB, taesd 9 MB,
+  and the models for controlnetDepthHyperSD about 5.7 GB.
 
 ## How it works
 
@@ -54,7 +55,8 @@ Open http://localhost:7860. Run the server from the repo root, because it serves
 - **Strength rounds to whole steps in diffusers.** At 1 step, every strength from
   0.5 to 0.99 gives the same image, or zero steps and a crash
   (`stack expects a non-empty TensorList`). img2imgSDTurbo and img2imgSDXS512 avoid
-  this by passing `timesteps`. controlnetSDTurbo still rounds, so keep its strength
+  this by passing `timesteps`. controlnetDepthHyperSD replaces the scheduler's
+  `set_timesteps`, because ControlNet pipelines have no `timesteps` argument. controlnetSDTurbo still rounds, so keep its strength
   at 1.0. Expect the same problem in other img2img pipelines.
 - **Not every scheduler accepts `timesteps`.** PNDM does not. Switch to
   `EulerDiscreteScheduler`, as img2imgSDXS512 does.
@@ -86,6 +88,7 @@ Measured on a MacBook Air (M5, 24 GB) at 512x512, 1 step, float16, `--taesd`.
 | img2imgSDTurbo, guidance above 1.0 | 2.8-3.2 | not measured | |
 | controlnetSDTurbo, guidance 1.0 | 3.7 | 390 ms | about 5 GB |
 | img2imgSDXS512 | 6.5-7.5 | 170-280 ms | about 3 GB |
+| controlnetDepthHyperSD | 2.2-2.6, may have been throttled | not measured | about 4.5 GB |
 
 In three alternating runs, img2imgSDXS512 averaged 7.2 FPS and img2imgSDTurbo 4.7.
 SDXS does not cache its prompt yet. With cached prompts the model alone ran at 9.1
@@ -94,21 +97,31 @@ FPS against 5.3.
 - The GPU is the limit, at about 98% busy. The UNet took 172 of 244 ms per frame,
   the tiny decoder 23, the tiny encoder 21, and the text encoder 18 (now cached).
 - JPEG work is about 3 ms per frame. A different web framework would not help.
-- Other apps share the GPU. FPS once fell to 1-3 for a few minutes and then
-  recovered. The cause is unknown. Compare versions in alternating runs, not
-  against old numbers.
+- **The fanless Air throttles under sustained load.** Check it with
+  `notifyutil -g com.apple.system.thermalpressurelevel` (0 is normal, higher is
+  hotter, no sudo needed). `pmset -g therm` shows nothing on this Mac even when it
+  throttles. Log the level with every benchmark and let the Mac cool to 0 first.
+  The numbers above were taken without this check.
+- FPS once fell to 1-3 for a few minutes. Throttling is the likely cause.
+- Other apps share the GPU. Compare versions in alternating runs, not against old
+  numbers.
 - `python server/smoke_sdturbo.py in.jpg out.png` times the model without the web app.
 
 Not tried yet: 384x384 (44% fewer pixels, may lose quality), `--torch-compile`,
-Core ML, and a one-hour run to check for heat slowdown on the fanless Air.
+Core ML, and a one-hour run to see how far heat slows it down.
 
 ## What looks good
 
-Tested on a drawn picture of coloured blocks, not yet on real objects.
+Tested on a drawn picture of flat coloured blocks and on one photo of a coffee cup,
+not yet on objects under the real camera.
 
-- img2imgSDTurbo at strength **0.7-0.8** is the Shape Shifter effect. Each block
-  becomes a fish or a building with the same colour and place. At 0.5 blocks stay
-  blocks. At 1.0 the model ignores them.
+- **The best strength for img2imgSDTurbo depends on the subject.** For the photo it was
+  **0.5-0.65**: with "ancient city" the cup became a ruined tower. At 0.8 no trace of
+  the cup was left. The flat drawing needed 0.7-0.8, where each block became a fish or
+  a building with the same colour and place. Start at 0.55-0.6 with real objects.
+- controlnetDepthHyperSD keeps the 3D shape even at strength 0.9-1.0. The cup became a
+  stone amphitheatre. It suits objects with height. Flat shapes stay flat shapes with
+  new textures. ControlNet scale 0.5 looked better than 1.0.
 - controlnetSDTurbo keeps outlines and changes colours. At strength 1.0 the blocks
   became walled boxes and pools.
 - img2imgSDXS512 changes objects in the same way at 0.75-0.85, but looks soft and hazy
@@ -128,7 +141,16 @@ optimum-quanto and a gated model. `controlnetMistoLineHyperSDXL` needs controlne
 | img2imgSDTurbo | Yes, the main one |
 | controlnetSDTurbo | Yes |
 | img2imgSDXS512 | Yes, faster but softer |
+| controlnetDepthHyperSD | Yes, slower but keeps 3D shape |
 | All others | No, they only import |
+
+From reading the code, not from running it:
+
+- `pix2pixTurbo` imports but cannot run on a Mac. Its model code calls `.cuda()`
+  throughout and needs porting.
+- `controlnetDepthHyperSD` must run without `--compel`. That branch uses a second
+  tokenizer that SD 1.5 does not have.
+- `img2imgSDXLTurbo` downloads about 14 GB unless it is changed to load the fp16 files.
 
 ## Frontend packages
 
