@@ -222,6 +222,6 @@
 <style lang="postcss">
   @reference "tailwindcss";
   :global(html) {
-    @apply text-black dark:bg-gray-900 dark:text-white;
+    @apply text-black dark:bg-gray-900 dark:text-white dark:scheme-dark;
   }
 </style>

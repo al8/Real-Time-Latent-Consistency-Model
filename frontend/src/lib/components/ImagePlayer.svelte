@@ -47,9 +47,9 @@
     <!-- Show connecting spinner -->
     <div class="flex h-full w-full items-center justify-center">
       <div
-        class="h-16 w-16 animate-spin rounded-full border-b-2 border-white"
+        class="h-16 w-16 animate-spin rounded-full border-b-2 border-current"
       ></div>
-      <p class="ml-2 text-white">Connecting...</p>
+      <p class="ml-2">Connecting...</p>
     </div>
   {:else if isLCMRunning}
     {#if !isExpanded}

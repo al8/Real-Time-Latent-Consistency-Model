@@ -19,7 +19,7 @@
   <select
     onchange={onChange}
     title="Aspect Ratio"
-    class="block cursor-pointer rounded-md border border-gray-800/50 bg-slate-100/30 p-1 font-medium text-white"
+    class="block cursor-pointer rounded-md border border-gray-800/50 bg-black/60 p-1 font-medium text-white"
   >
     {#each options as option (option)}
       <option value={option}>{option}</option>

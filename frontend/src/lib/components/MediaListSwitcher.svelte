@@ -21,7 +21,7 @@
   />
   <button
     title="Share your screen"
-    class="my-1 flex cursor-pointer gap-1 rounded-md border border-gray-500/50 bg-slate-100/30 p-1 font-medium text-white"
+    class="my-1 flex cursor-pointer gap-1 rounded-md border border-gray-500/50 bg-black/60 p-1 font-medium text-white"
     onclick={() => mediaStreamActions.startScreenCapture()}
   >
     <span>Share</span>
@@ -33,7 +33,7 @@
       bind:value={deviceId}
       onchange={() => mediaStreamActions.switchCamera(deviceId, aspectRatio)}
       id="devices-list"
-      class="block cursor-pointer rounded-md border border-gray-800/50 bg-slate-100/30 p-1 font-medium text-white"
+      class="block cursor-pointer rounded-md border border-gray-800/50 bg-black/60 p-1 font-medium text-white"
     >
       {#each $mediaDevices as device (device.deviceId)}
         <option value={device.deviceId}>{device.label}</option>
