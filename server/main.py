@@ -211,6 +211,8 @@ class App:
                             break
 
                         last_time = time.time()
+                        # A frame that arrived during the last predict() is already stale.
+                        self.conn_manager.clear_queue(user_id)
                         try:
                             await self.conn_manager.send_json(
                                 user_id, {"status": "send_frame"}

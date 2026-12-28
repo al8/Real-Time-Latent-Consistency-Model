@@ -62,7 +62,11 @@ class ConnectionManager:
         return None
 
     def delete_user(self, user_id: UUID):
-        user_session = self.active_connections.pop(user_id, None)
+        self.clear_queue(user_id)
+        self.active_connections.pop(user_id, None)
+
+    def clear_queue(self, user_id: UUID):
+        user_session = self.active_connections.get(user_id)
         if user_session:
             queue = user_session["queue"]
             while not queue.empty():
