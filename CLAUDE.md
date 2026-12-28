@@ -88,7 +88,7 @@ Measured on a MacBook Air (M5, 24 GB) at 512x512, 1 step, float16, `--taesd`.
 | img2imgSDTurbo, guidance above 1.0 | 2.8-3.2 | not measured | |
 | controlnetSDTurbo, guidance 1.0 | 3.7 | 390 ms | about 5 GB |
 | img2imgSDXS512 | 6.5-7.5 | 170-280 ms | about 3 GB |
-| controlnetDepthHyperSD | 2.2-2.6, may have been throttled | not measured | about 4.5 GB |
+| controlnetDepthHyperSD | 2.9 cool, 1.9-2.6 after sustained use | not measured | about 4.5 GB |
 
 In three alternating runs, img2imgSDXS512 averaged 7.2 FPS and img2imgSDTurbo 4.7.
 SDXS does not cache its prompt yet. With cached prompts the model alone ran at 9.1
@@ -101,7 +101,10 @@ FPS against 5.3.
   `notifyutil -g com.apple.system.thermalpressurelevel` (0 is normal, higher is
   hotter, no sudo needed). `pmset -g therm` shows nothing on this Mac even when it
   throttles. Log the level with every benchmark and let the Mac cool to 0 first.
-  The numbers above were taken without this check.
+  Unless marked, the numbers above were taken without this check.
+- Heat costs img2imgSDTurbo 18% in about 5 minutes: from a cool start it ran at 5.4 FPS,
+  reached level 1 after about 2 minutes and level 2 after about 3, and was at 4.4 FPS
+  and still falling when the test ended.
 - FPS once fell to 1-3 for a few minutes. Throttling is the likely cause.
 - Other apps share the GPU. Compare versions in alternating runs, not against old
   numbers.
