@@ -15,6 +15,7 @@ from typing import Any, Protocol, runtime_checkable, AsyncGenerator
 from util import pil_to_frame, bytes_to_pil, is_firefox, get_pipeline_class, ParamsModel
 from device import device, torch_dtype
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import os
 import time
 
@@ -50,6 +51,8 @@ class App:
     def __init__(self, config: Args, pipeline_instance: BasePipeline):
         self.args = config
         self.pipeline = pipeline_instance
+        # One worker: keeps the event loop free, and frames still run one at a time.
+        self.executor = ThreadPoolExecutor(max_workers=1)
         self.app = FastAPI()
         self.conn_manager = ConnectionManager()
         self.safety_checker = None
@@ -237,7 +240,9 @@ class App:
                                 continue
 
                             last_params = params
-                            image = self.pipeline.predict(params)
+                            image = await asyncio.get_running_loop().run_in_executor(
+                                self.executor, self.pipeline.predict, params
+                            )
                         except Exception as e:
                             logging.error(
                                 f"Error processing params for user {user_id}: {e}"

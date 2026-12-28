@@ -3,6 +3,7 @@ from diffusers import (
     AutoencoderTiny,
 )
 import torch
+from functools import lru_cache
 
 
 from config import Args
@@ -135,6 +136,18 @@ class Pipeline:
                 truncate_long_prompts=True,
             )
 
+        self.encode_prompt = lru_cache(maxsize=32)(self._encode_prompt)
+
+    @torch.no_grad()
+    def _encode_prompt(self, prompt: str, negative_prompt: str | None):
+        return self.pipe.encode_prompt(
+            prompt,
+            self.pipe.device,
+            num_images_per_prompt=1,
+            do_classifier_free_guidance=negative_prompt is not None,
+            negative_prompt=negative_prompt,
+        )
+
     def predict(self, params: "Pipeline.InputParams") -> Image.Image:
         generator = torch.manual_seed(params.seed)
         steps = params.steps
@@ -143,18 +156,27 @@ class Pipeline:
             steps = math.ceil(1 / max(0.10, strength))
 
         prompt = params.prompt
+        negative_prompt = params.negative_prompt
         prompt_embeds = None
+        negative_prompt_embeds = None
         if hasattr(self.pipe, "compel_proc"):
             prompt_embeds = self.pipe.compel_proc(
                 [params.prompt, params.negative_prompt]
             )
             prompt = None
+        else:
+            prompt_embeds, negative_prompt_embeds = self.encode_prompt(
+                prompt, negative_prompt if params.guidance_scale > 1 else None
+            )
+            prompt = None
+            negative_prompt = None
 
         results = self.pipe(
             image=params.image,
             prompt_embeds=prompt_embeds,
             prompt=prompt,
-            negative_prompt=params.negative_prompt,
+            negative_prompt=negative_prompt,
+            negative_prompt_embeds=negative_prompt_embeds,
             generator=generator,
             strength=strength,
             num_inference_steps=steps,
