@@ -86,6 +86,17 @@ class Pipeline:
             hide=True,
             id="strength",
         )
+        # Above 1.0 the UNet runs twice per frame; at 1.0 negative_prompt is ignored.
+        guidance_scale: float = Field(
+            1.0,
+            min=1.0,
+            max=3.0,
+            step=0.1,
+            title="Guidance",
+            field="range",
+            hide=True,
+            id="guidance_scale",
+        )
 
     def __init__(self, args: Args, device: torch.device, torch_dtype: torch.dtype):
         self.pipe = AutoPipelineForImage2Image.from_pretrained(
@@ -147,7 +158,7 @@ class Pipeline:
             generator=generator,
             strength=strength,
             num_inference_steps=steps,
-            guidance_scale=1.0,  # above 1.0 runs the UNet twice per frame; at 1.0 negative_prompt is ignored
+            guidance_scale=params.guidance_scale,
             width=params.width,
             height=params.height,
             output_type="pil",

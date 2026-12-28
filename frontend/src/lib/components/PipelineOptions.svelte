@@ -63,8 +63,16 @@
               bind:value={$pipelineValues[params.id] as number}
             ></SeedInput>
           {:else if params.field === FieldType.TEXTAREA}
-            <TextArea {params} bind:value={$pipelineValues[params.id] as string}
-            ></TextArea>
+            <!-- Hidden with CSS, not removed, so edited text is kept -->
+            <div
+              class:hidden={params.id === "negative_prompt" &&
+                Number($pipelineValues.guidance_scale) <= 1}
+            >
+              <TextArea
+                {params}
+                bind:value={$pipelineValues[params.id] as string}
+              ></TextArea>
+            </div>
           {:else if params.field === FieldType.CHECKBOX}
             <Checkbox
               {params}
